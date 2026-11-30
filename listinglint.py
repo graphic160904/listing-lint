@@ -9,7 +9,7 @@ import sys
 from dataclasses import dataclass, field
 from typing import Dict, Iterable, List, Optional
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 CONDITIONS = {"new", "like new", "good", "fair", "poor", "for parts"}
 
@@ -172,6 +172,8 @@ def main(argv=None) -> int:
     p.add_argument("file", help="JSON file containing a list of listing objects")
     p.add_argument("--min-score", type=int, default=0, help="exit 1 if any listing scores below this")
     p.add_argument("--json", action="store_true", help="print machine-readable output")
+    p.add_argument("--summary", action="store_true",
+                   help="print only aggregate counts per issue code (no titles, text or prices), safe to share")
     args = p.parse_args(argv)
 
     with open(args.file, encoding="utf-8") as f:
@@ -189,7 +191,19 @@ def main(argv=None) -> int:
         worst = min(worst, r.score)
         results.append((l, r))
 
-    if args.json:
+    if args.summary:
+        counts: Dict[str, int] = {}
+        for _, r in results:
+            for i in r.issues:
+                counts[i.code] = counts.get(i.code, 0) + 1
+        n = len(results)
+        scores = sorted(r.score for _, r in results)
+        print(f"listings: {n}")
+        if n:
+            print(f"median score: {scores[n // 2]}, min: {scores[0]}")
+        for code, c in sorted(counts.items(), key=lambda kv: -kv[1]):
+            print(f"{code}: {c} ({100 * c / n:.0f}%)")
+    elif args.json:
         print(json.dumps([
             {"title": l.title, "score": r.score,
              "issues": [{"code": i.code, "severity": i.severity, "message": i.message} for i in r.issues]}

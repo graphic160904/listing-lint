@@ -139,3 +139,13 @@ def test_low_ratio_is_configurable():
     l.price = 60000  # z is very negative but still 60% of median
     assert "price-too-low" not in codes(lint(l, comps))
     assert "price-too-low" in codes(lint(l, comps, low_ratio=0.7))
+
+
+def test_summary_has_no_listing_text(tmp_path, capsys):
+    f = tmp_path / "l.json"
+    f.write_text(json.dumps([{"title": "SECRET TITLE xyz", "price": 123456, "description": "private words"},
+                             {"title": "phone", "price": 100}]))
+    main([str(f), "--summary"])
+    out = capsys.readouterr().out
+    assert "listings: 2" in out and "desc-short" in out or "desc-missing" in out
+    assert "SECRET" not in out and "private" not in out and "123456" not in out

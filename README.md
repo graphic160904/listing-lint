@@ -38,6 +38,8 @@ listinglint examples.json --json       # machine-readable
 listinglint examples.json --min-score 70   # exit 1 if any listing scores below 70
 ```
 
+`--summary` prints only counts per issue code (no titles, descriptions or prices), so you can share results about private data without sharing the data.
+
 Input is a JSON list of objects with `title`, `price`, and optionally `description`, `category`, `condition`, `image_count`. Listings in the same `category` are used as price comparables for each other.
 
 ## Checks
