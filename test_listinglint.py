@@ -97,3 +97,45 @@ def test_unknown_category_has_no_hints():
     l = good()
     l.category = "furniture"
     assert "detail-missing" not in codes(lint(l))
+
+
+import pytest
+
+LEGIT_TEXTS = [
+    "Antminer-style crypto mining rig with 6x GTX 1660. Ran a year, selling because I stopped crypto mining.",
+    "Two XLR signal cables and a DI box, no hum. Courier at buyer's cost after payment.",
+    "Navy blue Nike hoodie, the heat transfer print is intact.",
+    "Olive army green jacket. Comes with a data transfer cable for the mini fan in the pocket.",
+    "Sennheiser HD 569, signal is clean on both channels.",
+]
+SCAM_TEXTS = [
+    "Pay via gift card, USDT also fine.",
+    "Crypto only please.",
+    "Contact me on Signal, pay first.",
+    "Army officer, sudden transfer, selling urgently.",
+    "CRPF posted to new city, need to sell fast.",
+]
+
+
+def _text_codes(text):
+    l = good()
+    l.description = "Used lightly, works perfectly, includes charger, box and bill. Shutter count 5000. " + text
+    return codes(lint(l))
+
+
+@pytest.mark.parametrize("text", LEGIT_TEXTS)
+def test_legit_text_not_flagged(text):
+    assert "red-flag" not in _text_codes(text)
+
+
+@pytest.mark.parametrize("text", SCAM_TEXTS)
+def test_scam_text_flagged(text):
+    assert "red-flag" in _text_codes(text)
+
+
+def test_low_ratio_is_configurable():
+    comps = [90000, 92000, 95000, 97000, 99000, 100000]
+    l = good()
+    l.price = 60000  # z is very negative but still 60% of median
+    assert "price-too-low" not in codes(lint(l, comps))
+    assert "price-too-low" in codes(lint(l, comps, low_ratio=0.7))

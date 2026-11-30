@@ -9,7 +9,7 @@ import sys
 from dataclasses import dataclass, field
 from typing import Dict, Iterable, List, Optional
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 CONDITIONS = {"new", "like new", "good", "fair", "poor", "for parts"}
 
@@ -55,12 +55,14 @@ class Report:
 
 # Phrases that commonly signal off-platform / advance-payment scams.
 RED_FLAGS = [
-    (re.compile(r"\b(whats\s*app|telegram|signal)\b|\bwa\.me\b", re.I), "asks to move chat off-platform"),
+    (re.compile(r"\b(whats\s*app|telegram)\b|\bwa\.me\b|\b(on|via|contact|reach|msg|message|chat|dm)\s+(me\s+)?(on\s+)?signal\b|\bsignal\s+(app|number|id)\b", re.I), "asks to move chat off-platform"),
     (re.compile(r"\b(advance|token)\s+(payment|amount)\b|\bpay\s+first\b", re.I), "asks for advance payment"),
-    (re.compile(r"\b(gift\s*card|crypto|bitcoin|usdt)\b", re.I), "asks for gift card or crypto payment"),
+    (re.compile(r"\b(pay|payment|accept|send|only)\b\W+(?:\w+\W+){0,4}(gift\s*cards?|crypto(?:currency)?|bitcoin|usdt)\b"
+                r"|\b(gift\s*cards?|crypto(?:currency)?|bitcoin|usdt)\b\W+(?:\w+\W+){0,2}(only|payment|accepted|also\s+fine|preferred)\b", re.I),
+     "asks for gift card or crypto payment"),
     (re.compile(r"(?<!\d)\d{10}(?!\d)"), "contains a phone number"),
     (re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"), "contains an email address"),
-    (re.compile(r"\b(army|crpf|cisf|bsf|air\s*force|navy)\b.{0,40}\b(transfer|posting|posted)\b", re.I | re.S),
+    (re.compile(r"\b(army|crpf|cisf|bsf|air\s*force)\b.{0,40}\b(transfer(?!\s+(print|cable|speed|learning|tape|paper))|posting|posted)\b", re.I | re.S),
      "uses the 'army/transfer' urgent-sale story common in scams"),
     (re.compile(r"\b(courier|delivery|shipping)\s+(charges?|fee)\b.{0,30}\b(first|advance|pay)\b|\bscan\s+(the\s+)?qr\b", re.I | re.S),
      "asks the buyer to pay fees or scan a QR code first"),
@@ -96,11 +98,13 @@ def _add(issues: List[Issue], code: str, sev: str, msg: str, pen: int) -> None:
     issues.append(Issue(code, sev, msg, pen))
 
 
-def lint(listing: Listing, comparables: Optional[Iterable[float]] = None) -> Report:
+def lint(listing: Listing, comparables: Optional[Iterable[float]] = None, low_ratio: float = 0.4) -> Report:
     """Score a listing 0-100 and return the issues found.
 
-    `comparables` is an optional iterable of prices for similar items; with at
-    least 5 of them the price is checked against a robust (median/MAD) range.
+    `comparables` is an optional iterable of prices for *like-for-like* items (same
+    model, not just same category); with at least 5 of them the price is checked
+    against a robust (median/MAD) range. A price is only called too low when it is
+    also below `low_ratio` x the median (default 0.4).
     """
     issues: List[Issue] = []
     title = listing.title.strip()
@@ -141,7 +145,7 @@ def lint(listing: Listing, comparables: Optional[Iterable[float]] = None) -> Rep
         if stats:
             spread = max(stats["mad"] * 1.4826, stats["median"] * 0.05)
             z = (listing.price - stats["median"]) / spread
-            if z < -3:
+            if z < -3 and listing.price < stats["median"] * low_ratio:
                 _add(issues, "price-too-low", "warning",
                      f"Price is far below similar listings (median {stats['median']:.0f}); possible scam or typo.", 15)
             elif z > 3:
