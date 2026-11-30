@@ -50,7 +50,8 @@ Input is a JSON list of objects with `title`, `price`, and optionally `descripti
 | `images-none`, `images-few` | error/warning | No photos, or fewer than 3 |
 | `price-invalid` | error | Price is zero or negative |
 | `price-too-low`, `price-too-high` | warning/info | Price far outside comparables (median/MAD, robust to outliers) |
-| `red-flag` | error | Off-platform chat, advance payment, gift card/crypto, phone numbers, emails |
+| `red-flag` | error | Off-platform chat, advance payment, gift card/crypto, phone numbers, emails, the "army transfer" story, pay-courier-first / scan-QR requests |
+| `detail-missing` | info | Category-specific details missing (shutter count for cameras, battery health for phones, authenticity for collectibles, etc.) |
 
 ## Development
 

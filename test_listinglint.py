@@ -70,3 +70,30 @@ def test_cli_exit_code(tmp_path, capsys):
     assert main([str(f), "--min-score", "80"]) == 1
     assert main([str(f)]) == 0
     assert "desc-missing" in capsys.readouterr().out
+
+
+def test_army_transfer_story_flagged():
+    l = good()
+    l.description += " My father is in the army and got a sudden transfer, selling urgently."
+    assert "red-flag" in codes(lint(l))
+
+
+def test_qr_payment_flagged():
+    l = good()
+    l.description += " Scan the QR to pay courier charges first."
+    assert "red-flag" in codes(lint(l))
+
+
+def test_category_detail_hints():
+    l = good()
+    l.description = "Used for two years, no scratches, includes charger, two batteries and original box."
+    r = lint(l)  # cameras category, no shutter count mentioned
+    assert "detail-missing" in codes(r)
+    l.description += " Shutter count 18000."
+    assert "detail-missing" not in codes(lint(l))
+
+
+def test_unknown_category_has_no_hints():
+    l = good()
+    l.category = "furniture"
+    assert "detail-missing" not in codes(lint(l))

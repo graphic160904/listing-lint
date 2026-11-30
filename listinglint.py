@@ -9,7 +9,7 @@ import sys
 from dataclasses import dataclass, field
 from typing import Dict, Iterable, List, Optional
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 CONDITIONS = {"new", "like new", "good", "fair", "poor", "for parts"}
 
@@ -60,7 +60,23 @@ RED_FLAGS = [
     (re.compile(r"\b(gift\s*card|crypto|bitcoin|usdt)\b", re.I), "asks for gift card or crypto payment"),
     (re.compile(r"(?<!\d)\d{10}(?!\d)"), "contains a phone number"),
     (re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"), "contains an email address"),
+    (re.compile(r"\b(army|crpf|cisf|bsf|air\s*force|navy)\b.{0,40}\b(transfer|posting|posted)\b", re.I | re.S),
+     "uses the 'army/transfer' urgent-sale story common in scams"),
+    (re.compile(r"\b(courier|delivery|shipping)\s+(charges?|fee)\b.{0,30}\b(first|advance|pay)\b|\bscan\s+(the\s+)?qr\b", re.I | re.S),
+     "asks the buyer to pay fees or scan a QR code first"),
 ]
+
+# Category-specific details a good listing should mention: (regex, advice).
+CATEGORY_HINTS = {
+    "cameras": [(re.compile(r"shutter|actuation|clicks", re.I), "Mention the shutter count.")],
+    "phones": [
+        (re.compile(r"battery|health", re.I), "Mention battery health."),
+        (re.compile(r"imei|bill|invoice|warranty", re.I), "Mention bill, warranty or IMEI status."),
+    ],
+    "consoles": [(re.compile(r"controller|pad|warranty|bill|invoice", re.I), "Mention included controllers and warranty/bill.")],
+    "laptops": [(re.compile(r"battery|ssd|ram|gb", re.I), "Mention RAM, storage and battery condition.")],
+    "collectibles": [(re.compile(r"authentic|genuine|original|sealed|certificate|coa", re.I), "Mention authenticity (sealed, certificate or provenance).")],
+}
 
 SHOUTING = re.compile(r"[A-Z]{4,}")
 VAGUE_TITLES = {"phone", "laptop", "camera", "console", "item", "sale", "selling", "for sale"}
@@ -131,6 +147,11 @@ def lint(listing: Listing, comparables: Optional[Iterable[float]] = None) -> Rep
             elif z > 3:
                 _add(issues, "price-too-high", "info",
                      f"Price is far above similar listings (median {stats['median']:.0f}).", 8)
+
+    # Category-specific details
+    for pattern, advice in CATEGORY_HINTS.get(listing.category.lower(), []):
+        if desc and not pattern.search(f"{title} {desc}"):
+            _add(issues, "detail-missing", "info", advice, 4)
 
     # Red flags in text
     text = f"{title}\n{desc}"
