@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "listing-lint"
+version = "0.1.0"
+description = "Lint second-hand marketplace listings: quality score, price sanity checks and scam red flags."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+keywords = ["marketplace", "listings", "quality", "pricing", "c2c", "lint"]
+classifiers = [
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+]
+
+[project.scripts]
+listinglint = "listinglint:main"
+
+[tool.setuptools]
+py-modules = ["listinglint"]

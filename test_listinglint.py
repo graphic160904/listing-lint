@@ -1,0 +1,72 @@
+from listinglint import Listing, lint, price_stats
+from listinglint import main
+import json
+
+
+def good():
+    return Listing(
+        title="Sony A7 III mirrorless camera with 28-70mm kit lens",
+        price=95000,
+        description="Used for two years, shutter count about 18k. No scratches, includes charger, two batteries and original box.",
+        category="cameras",
+        condition="good",
+        image_count=6,
+    )
+
+
+def codes(r):
+    return {i.code for i in r.issues}
+
+
+def test_clean_listing_scores_100():
+    r = lint(good())
+    assert r.score == 100 and r.ok and not r.issues
+
+
+def test_missing_basics_flagged():
+    r = lint(Listing(title="phone", price=5000))
+    assert {"title-short", "title-vague", "desc-missing", "condition-missing", "images-none"} <= codes(r)
+    assert not r.ok
+
+
+def test_invalid_price():
+    r = lint(Listing(title="Nintendo Switch OLED console", price=0, description="x" * 50, condition="new", image_count=4))
+    assert "price-invalid" in codes(r)
+
+
+def test_red_flags_detected():
+    l = good()
+    l.description += " Contact me on WhatsApp 9876543210, advance payment needed."
+    r = lint(l)
+    assert "red-flag" in codes(r)
+    msgs = " ".join(i.message for i in r.issues)
+    assert "off-platform" in msgs and "advance payment" in msgs and "phone number" in msgs
+
+
+def test_price_stats_needs_five():
+    assert price_stats([1, 2, 3]) is None
+    s = price_stats([90, 95, 100, 105, 110])
+    assert s["median"] == 100
+
+
+def test_price_too_low_flagged_with_comparables():
+    comps = [90000, 92000, 95000, 97000, 99000, 100000]
+    l = good()
+    l.price = 9000
+    assert "price-too-low" in codes(lint(l, comps))
+    l.price = 95000
+    assert "price-too-low" not in codes(lint(l, comps))
+
+
+def test_no_price_check_without_enough_comparables():
+    l = good()
+    l.price = 10
+    assert "price-too-low" not in codes(lint(l, [100, 200]))
+
+
+def test_cli_exit_code(tmp_path, capsys):
+    f = tmp_path / "l.json"
+    f.write_text(json.dumps([{"title": "phone", "price": 100}]))
+    assert main([str(f), "--min-score", "80"]) == 1
+    assert main([str(f)]) == 0
+    assert "desc-missing" in capsys.readouterr().out
